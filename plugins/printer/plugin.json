@@ -1,0 +1,97 @@
+{
+  "$schema": "https://winc.si/schema/plugin.schema.json",
+  "manifestVersion": 1,
+  "type": "declarative",
+  "id": "local.print",
+  "name": "%plugin.name%",
+  "version": "1.0.0",
+  "winc": ">=0.3.978",
+  "license": "MIT",
+  "description": "%plugin.description%",
+  "platforms": ["windows"],
+  "requires": [
+    {
+      "program": "powershell",
+      "message": "%require.powershell%"
+    }
+  ],
+  "permissions": [
+    {
+      "kind": "process",
+      "command": "powershell"
+    }
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "id": "print-file",
+        "title": "%command.printFile%",
+        "shell": false,
+        "command": { "windows": "powershell" },
+        "args": {
+          "windows": [
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; $f=[string]$env:PLUGIN_FILE; if(-not $f -or -not (Test-Path -LiteralPath $f -PathType Leaf)){[Console]::Error.WriteLine('No printable file was received.');exit 1}; $r=(Resolve-Path -LiteralPath $f).ProviderPath; $dlg=New-Object System.Windows.Forms.PrintDialog; $doc=New-Object System.Drawing.Printing.PrintDocument; $doc.DocumentName=[IO.Path]::GetFileName($r); $dlg.Document=$doc; try{if($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK){exit 0}; $p=[string]$dlg.PrinterSettings.PrinterName}finally{$dlg.Dispose()}; if(-not $p){[Console]::Error.WriteLine('No printer was selected.');exit 1}; $doc.PrinterSettings.PrinterName=$p; $font=New-Object System.Drawing.Font('Consolas',9); $script:lines=[IO.File]::ReadAllLines($r); $script:idx=0; $doc.add_PrintPage({param($s,$e) $y=[single]$e.MarginBounds.Top; $lh=[single]$font.GetHeight($e.Graphics); while($script:idx -lt $script:lines.Length -and ($y+$lh) -le [single]$e.MarginBounds.Bottom){$e.Graphics.DrawString($script:lines[$script:idx],$font,[System.Drawing.Brushes]::Black,[single]$e.MarginBounds.Left,$y); $y+=$lh; $script:idx++}; $e.HasMorePages=($script:idx -lt $script:lines.Length)}); $doc.Print(); $doc.Dispose(); exit 0"
+          ]
+        },
+        "env": {
+          "windows": {
+            "PLUGIN_FILE": "${file:path}"
+          }
+        },
+        "cwd": "${file:dir}",
+        "in": "background",
+        "save": "file",
+        "platforms": ["windows"]
+      },
+      {
+        "id": "print-selection",
+        "title": "%command.printSelection%",
+        "shell": false,
+        "command": { "windows": "powershell" },
+        "args": {
+          "windows": [
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; $c=(New-Object IO.StreamReader([Console]::OpenStandardInput(),[Text.Encoding]::UTF8)).ReadToEnd(); if([string]::IsNullOrWhiteSpace($c)){[Console]::Error.WriteLine('No selected text was received.');exit 1}; $dlg=New-Object System.Windows.Forms.PrintDialog; $doc=New-Object System.Drawing.Printing.PrintDocument; $doc.DocumentName='Winc Selection'; $dlg.Document=$doc; try{if($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK){exit 0}; $p=[string]$dlg.PrinterSettings.PrinterName}finally{$dlg.Dispose()}; if(-not $p){[Console]::Error.WriteLine('No printer was selected.');exit 1}; $doc.PrinterSettings.PrinterName=$p; $font=New-Object System.Drawing.Font('Consolas',9); $script:lines=($c -split \"`r?`n\"); $script:idx=0; $doc.add_PrintPage({param($s,$e) $y=[single]$e.MarginBounds.Top; $lh=[single]$font.GetHeight($e.Graphics); while($script:idx -lt $script:lines.Length -and ($y+$lh) -le [single]$e.MarginBounds.Bottom){$e.Graphics.DrawString($script:lines[$script:idx],$font,[System.Drawing.Brushes]::Black,[single]$e.MarginBounds.Left,$y); $y+=$lh; $script:idx++}; $e.HasMorePages=($script:idx -lt $script:lines.Length)}); $doc.Print(); $doc.Dispose(); exit 0"
+          ]
+        },
+        "in": "background",
+        "stdin": "selection",
+        "platforms": ["windows"]
+      }
+    ],
+    "buttons": [
+      {
+        "command": "local.print.print-file",
+        "where": "toolbar",
+        "title": "%button.printFile%",
+        "icon": "icons/print.svg",
+        "when": {
+          "platforms": ["windows"]
+        }
+      }
+    ],
+    "menus": [
+      {
+        "command": "local.print.print-file",
+        "where": ["file", "tab", "editor"],
+        "title": "%menu.printFile%",
+        "when": {
+          "platforms": ["windows"]
+        }
+      },
+      {
+        "command": "local.print.print-selection",
+        "where": ["editor", "selection"],
+        "title": "%menu.printSelection%",
+        "when": {
+          "platforms": ["windows"]
+        }
+      }
+    ]
+  }
+}

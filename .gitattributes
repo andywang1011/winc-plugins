@@ -1,0 +1,2 @@
+# 所有文本文件在索引与工作区统一使用 LF，覆盖 core.autocrlf 的自动转换
+* text=auto eol=lf
