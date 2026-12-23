@@ -108,6 +108,7 @@ Clicking Print builds a paginator from the current settings, sets `PrintQueue`, 
   - Images: a 150 DPI PNG measured 76.8×51.2 DIP; a multi-page TIFF had 3 frames of 240×160, 240×160, and 76.8×51.2; GIF had 2 frames; all EXIF orientations 1–8 passed the four-quadrant color check; transparent areas composited near white; grayscale mode had 0 colored pixels; image scaling at 100% and 200% drew about 200×100 and 400×200.
   - Text regression: still uses `TextPrintSource` and paginates/draws normally.
 - Full-script window smoke tests with a PDF, a multi-page TIFF, and a text file all opened the real `print.ps1` window, created a `FixedDocument` preview with the right total, rendered the first page, then auto-closed with exit code 0.
+- Both Print File and Print Selection were tested in Winc with the PDF24 virtual printer and ran and printed successfully.
 
 ## Known limitations
 
