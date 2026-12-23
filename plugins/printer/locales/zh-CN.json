@@ -1,9 +1,9 @@
 {
   "plugin.name": "系统打印",
-  "plugin.description": "打开 Windows 系统打印对话框，让用户选择打印机后打印当前文件或选中的文本。",
+  "plugin.description": "打开 Windows 系统打印对话框，让用户选择打印机后打印文件或选中的文本。",
   "require.powershell": "打开系统打印对话框需要 Windows PowerShell。",
-  "command.printFile": "打印当前文件（选择打印机）",
-  "command.printSelection": "打印选区（选择打印机）",
+  "command.printFile": "打印文件",
+  "command.printSelection": "打印选区",
   "button.printFile": "打印",
   "menu.printFile": "打印文件",
   "menu.printSelection": "打印选区"

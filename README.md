@@ -6,7 +6,7 @@
 
 | 插件 ID | 目录 | 说明 |
 | --- | --- | --- |
-| `local.print` | `plugins/printer/` | 打开 Windows 系统打印对话框，让用户选择打印机后打印当前文件或选区 |
+| `local.print` | `plugins/printer/` | 打开 Windows 系统打印对话框，让用户选择打印机后打印文件或选区 |
 
 ## 安装
 
