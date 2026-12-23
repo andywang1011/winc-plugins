@@ -6,7 +6,7 @@
 
 | 插件 ID | 目录 | 说明 |
 | --- | --- | --- |
-| `local.print` | `plugins/printer/` | 打开 Windows 系统打印对话框，让用户选择打印机后打印文件或选区 |
+| `andywang1011.print` | `plugins/printer/` | 打开打印预览窗口，选择打印机与打印设置后打印整个文件（文本、PDF、图片）或选区 |
 
 ## 安装
 

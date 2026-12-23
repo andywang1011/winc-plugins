@@ -1,7 +1,7 @@
 {
   "plugin.name": "System Print",
-  "plugin.description": "Open the Windows print dialog, choose a printer, then print a file or the selected text.",
-  "require.powershell": "Windows PowerShell is required to open the print dialog.",
+  "plugin.description": "Open the print preview window, choose a printer and print settings, then print the whole file (text, PDF, images) or the selected text.",
+  "require.powershell": "Windows PowerShell is required for print preview and printing.",
   "command.printFile": "Print File",
   "command.printSelection": "Print Selection",
   "button.printFile": "Print",
