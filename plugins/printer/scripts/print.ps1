@@ -4,8 +4,109 @@ param(
     [ValidateSet('file', 'selection')]
     [string]$Source = 'file',
     [ValidateSet('preview')]
-    [string]$Mode = 'preview'
+    [string]$Mode = 'preview',
+    [ValidateSet('auto', 'zh-CN', 'en-US')]
+    [string]$Language = 'auto'
 )
+
+# ---------- 界面语言：插件设置传入；auto 跟随 Windows 显示语言 ----------
+$script:uiText = @{
+    'zh-CN' = @{
+        AppTitle = '打印'
+        PasswordTitle = '打印 - 输入密码'
+        PasswordPrompt = '该 PDF 已加密，请输入打开密码：'
+        Cancel = '取消'
+        Ok = '确定'
+        OperationTimeout = '操作超时'
+        TooManyPasswordAttempts = '密码输入错误次数过多，无法打开该 PDF。'
+        WrongPassword = '密码不正确，请重试。'
+        FileNotFound = '找不到文件：{0}'
+        PdfOpenInvalid = '无法打开该 PDF：文件已损坏、格式无效或不受支持。'
+        PdfOpenFailed = '无法打开该 PDF：{0}'
+        PdfNoPages = '该 PDF 不包含可打印的页面。'
+        PdfPageRenderFailed = 'PDF 第 {0} 页渲染失败：{1}'
+        ImageDecodeFailed = "无法解码该图片：{0}`n`n若为 WebP/HEIC/AVIF 等格式，需要系统已安装对应的图像扩展。"
+        ImageNoFrames = '该图片不包含可打印的帧。'
+        NoSelectedText = '未收到选中的文本。'
+        NoPrintableFile = '未收到可打印的文件。'
+        UnsupportedFile = "不支持打印该文件类型：仅支持文本文件、PDF 与常见图片（PNG/JPG/BMP/GIF/TIFF/ICO 等）。`n`n{0}"
+        SelectionDocumentName = 'Winc 选区'
+        NoPrinterFound = '未找到打印机。'
+        Printer = '打印机'
+        Copies = '份数'
+        Layout = '布局'
+        Portrait = '纵向'
+        Landscape = '横向'
+        Pages = '页面'
+        AllPages = '全部'
+        OddPages = '仅奇数页'
+        EvenPages = '仅偶数页'
+        CustomPages = '自定义'
+        RangeHint = '例如 1-5、8、11-13'
+        Color = '颜色'
+        ColorOption = '颜色'
+        MonochromeOption = '黑白'
+        Duplex = '双面打印'
+        OneSided = '单面打印'
+        LongEdge = '长边翻转'
+        ShortEdge = '短边翻转'
+        Scale = '打印缩放'
+        TotalPages = '总数: {0} 张纸'
+        RenderErrorPrefix = '无法渲染此页：'
+    }
+    'en-US' = @{
+        AppTitle = 'Print'
+        PasswordTitle = 'Print - Enter Password'
+        PasswordPrompt = 'This PDF is encrypted. Enter the open password:'
+        Cancel = 'Cancel'
+        Ok = 'OK'
+        OperationTimeout = 'The operation timed out.'
+        TooManyPasswordAttempts = 'Too many incorrect password attempts. The PDF cannot be opened.'
+        WrongPassword = 'Incorrect password. Try again.'
+        FileNotFound = 'File not found: {0}'
+        PdfOpenInvalid = 'Cannot open the PDF: the file is damaged, invalid, or unsupported.'
+        PdfOpenFailed = 'Cannot open the PDF: {0}'
+        PdfNoPages = 'This PDF contains no printable pages.'
+        PdfPageRenderFailed = 'Failed to render PDF page {0}: {1}'
+        ImageDecodeFailed = "Cannot decode the image: {0}`n`nFormats such as WebP, HEIC, or AVIF require the corresponding image extension to be installed in Windows."
+        ImageNoFrames = 'This image contains no printable frames.'
+        NoSelectedText = 'No selected text was received.'
+        NoPrintableFile = 'No printable file was received.'
+        UnsupportedFile = "This file type cannot be printed: only text files, PDF, and common images (PNG/JPG/BMP/GIF/TIFF/ICO, etc.) are supported.`n`n{0}"
+        SelectionDocumentName = 'Winc Selection'
+        NoPrinterFound = 'No printer was found.'
+        Printer = 'Printer'
+        Copies = 'Copies'
+        Layout = 'Layout'
+        Portrait = 'Portrait'
+        Landscape = 'Landscape'
+        Pages = 'Pages'
+        AllPages = 'All'
+        OddPages = 'Odd pages only'
+        EvenPages = 'Even pages only'
+        CustomPages = 'Custom'
+        RangeHint = 'e.g. 1-5, 8, 11-13'
+        Color = 'Color'
+        ColorOption = 'Color'
+        MonochromeOption = 'Grayscale'
+        Duplex = 'Two-sided printing'
+        OneSided = 'One-sided'
+        LongEdge = 'Flip on long edge'
+        ShortEdge = 'Flip on short edge'
+        Scale = 'Print scale'
+        TotalPages = 'Total: {0} page(s)'
+        RenderErrorPrefix = 'Cannot render this page: '
+    }
+}
+$uiChoice = $Language
+if ($uiChoice -ne 'zh-CN' -and $uiChoice -ne 'en-US') {
+    $uiCulture = [System.Globalization.CultureInfo]::CurrentUICulture
+    if ($uiCulture.TwoLetterISOLanguageName -eq 'zh') { $uiChoice = 'zh-CN' } else { $uiChoice = 'en-US' }
+}
+$script:S = $script:uiText[$uiChoice]
+$script:uiCultureInfo = [System.Globalization.CultureInfo]::GetCultureInfo($uiChoice)
+[System.Threading.Thread]::CurrentThread.CurrentUICulture = $script:uiCultureInfo
+[System.Threading.Thread]::CurrentThread.CurrentCulture = $script:uiCultureInfo
 
 $ErrorActionPreference = 'Stop'
 [void][Reflection.Assembly]::Load('System.Printing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35')
@@ -223,6 +324,8 @@ public sealed class BitmapPrintSource : DocumentPaginator, IDocumentPaginatorSou
         protected override Size ArrangeOverride(Size finalSize) { return finalSize; }
     }
 
+    public static string RenderErrorPrefix = "Cannot render this page: ";
+
     private readonly Func<int, bool, BitmapSource> _provider;
     private readonly BitmapSource[] _preloaded;
     private readonly double[] _srcW, _srcH;
@@ -313,7 +416,7 @@ public sealed class BitmapPrintSource : DocumentPaginator, IDocumentPaginatorSou
         using (DrawingContext dc = visual.RenderOpen())
         {
             dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, _pageSize.Width, _pageSize.Height));
-            string msg = "Cannot render this page: " + ex.Message;
+            string msg = RenderErrorPrefix + ex.Message;
             var ft = new FormattedText(msg, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
                 new Typeface("Microsoft YaHei UI"), 14.0, Brushes.Black, 1.0);
             ft.MaxTextWidth = Math.Max(50.0, _pageSize.Width - 144.0);
@@ -485,6 +588,7 @@ public static class NativeDpi
 Add-Type -TypeDefinition $csharp -ReferencedAssemblies @(
     'PresentationCore', 'PresentationFramework', 'WindowsBase', 'ReachFramework', 'System.Printing', 'System.Xaml'
 )
+[BitmapPrintSource]::RenderErrorPrefix = $script:S.RenderErrorPrefix
 
 # ---------- 辅助函数：异常解包 / 致命错误 / 加密 PDF 密码框 ----------
 function Get-ErrorChain {
@@ -516,7 +620,7 @@ function Test-HResult {
 function Show-FatalError {
     param([string]$Message)
     [Console]::Error.WriteLine($Message)
-    [void][System.Windows.MessageBox]::Show($Message, '打印')
+    [void][System.Windows.MessageBox]::Show($Message, $script:S.AppTitle)
     exit 1
 }
 
@@ -524,7 +628,8 @@ function Read-PdfPassword {
     param([string]$FileName)
     $script:pwdResult = $null
     $w = New-Object System.Windows.Window
-    $w.Title = '打印 - 输入密码'
+    $w.Title = $script:S.PasswordTitle
+    $w.Language = [System.Windows.Markup.XmlLanguage]::GetLanguage($uiChoice)
     $w.Width = 380
     $w.Height = 190
     $w.ResizeMode = [System.Windows.ResizeMode]::NoResize
@@ -536,7 +641,7 @@ function Read-PdfPassword {
     $sp = New-Object System.Windows.Controls.StackPanel
     $sp.Margin = [System.Windows.Thickness]::new(20)
     $t1 = New-Object System.Windows.Controls.TextBlock
-    $t1.Text = '该 PDF 已加密，请输入打开密码：'
+    $t1.Text = $script:S.PasswordPrompt
     $t1.Foreground = $w.Foreground
     $t1.TextWrapping = [System.Windows.TextWrapping]::Wrap
     [void]$sp.Children.Add($t1)
@@ -560,7 +665,7 @@ function Read-PdfPassword {
     $row.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Right
     $row.Margin = [System.Windows.Thickness]::new(0, 14, 0, 0)
     $cancel = New-Object System.Windows.Controls.Button
-    $cancel.Content = '取消'
+    $cancel.Content = $script:S.Cancel
     $cancel.Width = 80
     $cancel.Height = 30
     $cancel.Background = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromRgb(60, 64, 67))
@@ -568,7 +673,7 @@ function Read-PdfPassword {
     $cancel.BorderThickness = [System.Windows.Thickness]::new(0)
     $cancel.add_Click({ $script:pwdResult = $null; $w.Close() })
     $ok = New-Object System.Windows.Controls.Button
-    $ok.Content = '确定'
+    $ok.Content = $script:S.Ok
     $ok.Width = 80
     $ok.Height = 30
     $ok.Margin = [System.Windows.Thickness]::new(8, 0, 0, 0)
@@ -605,14 +710,14 @@ function Initialize-WinRT {
 function Wait-WinRTOperation {
     param($Operation, [Type]$ResultType, [int]$TimeoutMs = 60000)
     $task = $script:asTaskGeneric.MakeGenericMethod($ResultType).Invoke($null, @($Operation))
-    if (-not $task.Wait($TimeoutMs)) { throw [System.TimeoutException]::new('操作超时') }
+    if (-not $task.Wait($TimeoutMs)) { throw [System.TimeoutException]::new($script:S.OperationTimeout) }
     return $task.Result
 }
 
 function Wait-WinRTAction {
     param($Operation, [int]$TimeoutMs = 120000)
     $task = $script:asTaskAction.Invoke($null, @($Operation))
-    if (-not $task.Wait($TimeoutMs)) { throw [System.TimeoutException]::new('操作超时') }
+    if (-not $task.Wait($TimeoutMs)) { throw [System.TimeoutException]::new($script:S.OperationTimeout) }
 }
 
 function Open-PdfDocument {
@@ -638,23 +743,23 @@ function Read-PdfInfo {
             $ex = $_.Exception
             if (Test-HResult -Exception $ex -Codes @(0x8007052BL)) {
                 $attempts++
-                if ($attempts -gt 3) { Show-FatalError '密码输入错误次数过多，无法打开该 PDF。' }
-                if ($attempts -gt 1) { [void][System.Windows.MessageBox]::Show('密码不正确，请重试。', '打印') }
+                if ($attempts -gt 3) { Show-FatalError $script:S.TooManyPasswordAttempts }
+                if ($attempts -gt 1) { [void][System.Windows.MessageBox]::Show($script:S.WrongPassword, $script:S.AppTitle) }
                 $password = Read-PdfPassword -FileName $Path
                 if ($null -eq $password) { exit 0 }
                 continue
             }
-            if (Test-HResult -Exception $ex -Codes @(0x80070002L)) { Show-FatalError "找不到文件：$Path" }
+            if (Test-HResult -Exception $ex -Codes @(0x80070002L)) { Show-FatalError ($script:S.FileNotFound -f $Path) }
             if (Test-HResult -Exception $ex -Codes @(0x80004005L, 0x80048014L)) {
-                Show-FatalError '无法打开该 PDF：文件已损坏、格式无效或不受支持。'
+                Show-FatalError $script:S.PdfOpenInvalid
             }
             $inner = Get-ErrorChain $ex
             $msg = if ($inner.Count -gt 0) { $inner[$inner.Count - 1].Message } else { $ex.Message }
-            Show-FatalError "无法打开该 PDF：$msg"
+            Show-FatalError ($script:S.PdfOpenFailed -f $msg)
         }
     }
     $n = [int]$doc.PageCount
-    if ($n -le 0) { Show-FatalError '该 PDF 不包含可打印的页面。' }
+    if ($n -le 0) { Show-FatalError $script:S.PdfNoPages }
     $widths = [double[]]::new($n)
     $heights = [double[]]::new($n)
     for ($i = 0; $i -lt $n; $i++) {
@@ -676,7 +781,7 @@ function Render-PdfPage {
     } catch {
         $inner = Get-ErrorChain $_.Exception
         $msg = if ($inner.Count -gt 0) { $inner[$inner.Count - 1].Message } else { $_.Exception.Message }
-        throw [System.InvalidOperationException]::new("PDF 第 $($Index + 1) 页渲染失败：$msg")
+        throw [System.InvalidOperationException]::new(($script:S.PdfPageRenderFailed -f ($Index + 1), $msg))
     }
     try {
         $w = [double]$script:srcWidths[$Index]
@@ -732,7 +837,7 @@ function Read-ImageInfo {
     } catch {
         $inner = Get-ErrorChain $_.Exception
         $msg = if ($inner.Count -gt 0) { $inner[$inner.Count - 1].Message } else { $_.Exception.Message }
-        Show-FatalError "无法解码该图片：$msg`n`n若为 WebP/HEIC/AVIF 等格式，需要系统已安装对应的图像扩展。"
+        Show-FatalError ($script:S.ImageDecodeFailed -f $msg)
     }
     $frames = New-Object System.Collections.Generic.List[System.Windows.Media.Imaging.BitmapSource]
     $dw = New-Object System.Collections.Generic.List[double]
@@ -755,8 +860,92 @@ function Read-ImageInfo {
         $dw.Add([double]$bmp.PixelWidth * 96.0 / $dpiX)
         $dh.Add([double]$bmp.PixelHeight * 96.0 / $dpiY)
     }
-    if ($frames.Count -eq 0) { Show-FatalError '该图片不包含可打印的帧。' }
+    if ($frames.Count -eq 0) { Show-FatalError $script:S.ImageNoFrames }
     return [pscustomobject]@{ Frames = $frames.ToArray(); PageCount = $frames.Count; Widths = $dw.ToArray(); Heights = $dh.ToArray() }
+}
+
+# 识别文本文件编码：先看 BOM，再按严格 UTF-8、GB18030、系统 ANSI 代码页的顺序回退
+function Test-TextFileHeader {
+    param([byte[]]$Bytes, [int]$Count)
+    if ($Count -ge 4 -and (($Bytes[0] -eq 0xFF -and $Bytes[1] -eq 0xFE -and $Bytes[2] -eq 0x00 -and $Bytes[3] -eq 0x00) -or
+        ($Bytes[0] -eq 0x00 -and $Bytes[1] -eq 0x00 -and $Bytes[2] -eq 0xFE -and $Bytes[3] -eq 0xFF))) { return $true }
+    if ($Count -ge 3 -and $Bytes[0] -eq 0xEF -and $Bytes[1] -eq 0xBB -and $Bytes[2] -eq 0xBF) { return $true }
+    if ($Count -ge 2 -and (($Bytes[0] -eq 0xFF -and $Bytes[1] -eq 0xFE) -or ($Bytes[0] -eq 0xFE -and $Bytes[1] -eq 0xFF))) { return $true }
+    return $false
+}
+
+function Test-Utf16WithoutBom {
+    param([byte[]]$Bytes, [int]$Count)
+    if ($Count -lt 8) { return $false }
+    $pairs = [int][Math]::Floor([Math]::Min($Count, 512) / 2)
+    if ($pairs -lt 4) { return $false }
+    $nulEven = 0
+    $nulOdd = 0
+    $printableEven = 0
+    $printableOdd = 0
+    for ($i = 0; $i -lt $pairs; $i++) {
+        $a = [int]$Bytes[$i * 2]
+        $b = [int]$Bytes[$i * 2 + 1]
+        if ($a -eq 0) { $nulEven++ } elseif ($a -ge 0x20 -or $a -eq 9 -or $a -eq 10 -or $a -eq 13) { $printableEven++ }
+        if ($b -eq 0) { $nulOdd++ } elseif ($b -ge 0x20 -or $b -eq 9 -or $b -eq 10 -or $b -eq 13) { $printableOdd++ }
+    }
+    $le = ($nulOdd * 20 -gt $pairs * 12 -and $nulEven * 20 -lt $pairs -and ($printableEven * 10) -ge (($pairs - $nulEven) * 9))
+    $be = ($nulEven * 20 -gt $pairs * 12 -and $nulOdd * 20 -lt $pairs -and ($printableOdd * 10) -ge (($pairs - $nulOdd) * 9))
+    return ($le -or $be)
+}
+
+function Read-TextFileLines {
+    param([string]$Path)
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -eq 0) { return }
+    $offset = 0
+    $enc = $null
+    if (4 -le $bytes.Length -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE -and $bytes[2] -eq 0x00 -and $bytes[3] -eq 0x00) {
+        $enc = New-Object System.Text.UTF32Encoding($false, $false); $offset = 4
+    } elseif (4 -le $bytes.Length -and $bytes[0] -eq 0x00 -and $bytes[1] -eq 0x00 -and $bytes[2] -eq 0xFE -and $bytes[3] -eq 0xFF) {
+        $enc = New-Object System.Text.UTF32Encoding($true, $false); $offset = 4
+    } elseif (3 -le $bytes.Length -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
+        $enc = New-Object System.Text.UTF8Encoding($false); $offset = 3
+    } elseif (2 -le $bytes.Length -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) {
+        $enc = New-Object System.Text.UnicodeEncoding($false, $false); $offset = 2
+    } elseif (2 -le $bytes.Length -and $bytes[0] -eq 0xFE -and $bytes[1] -eq 0xFF) {
+        $enc = New-Object System.Text.UnicodeEncoding($true, $false); $offset = 2
+    }
+    $text = $null
+    if ($enc) {
+        $text = $enc.GetString($bytes, $offset, $bytes.Length - $offset)
+    } elseif (Test-Utf16WithoutBom -Bytes $bytes -Count $bytes.Length) {
+        # 无 BOM 的 UTF-16：按奇偶字节位置的 NUL 数量判断字节序
+        $be = $false
+        $probe = [Math]::Min($bytes.Length, 512)
+        $nulEven = 0
+        $nulOdd = 0
+        for ($i = 0; $i -lt $probe; $i++) {
+            if ($bytes[$i] -eq 0) {
+                if (($i % 2) -eq 0) { $nulEven++ } else { $nulOdd++ }
+            }
+        }
+        if ($nulEven -gt $nulOdd) { $be = $true }
+        $enc = New-Object System.Text.UnicodeEncoding($be, $false)
+        $text = $enc.GetString($bytes)
+    } else {
+        try {
+            $text = (New-Object System.Text.UTF8Encoding($false, $true)).GetString($bytes)
+        } catch {
+            try {
+                $gb = [System.Text.Encoding]::GetEncoding(54936, [System.Text.EncoderFallback]::ExceptionFallback, [System.Text.DecoderFallback]::ExceptionFallback)
+                $text = $gb.GetString($bytes)
+            } catch {
+                $text = [System.Text.Encoding]::Default.GetString($bytes)
+            }
+        }
+    }
+    $text = $text.Replace("`r`n", "`n").Replace("`r", "`n")
+    $lines = $text.Split("`n")
+    if ($text.EndsWith("`n") -and $lines.Length -gt 1) {
+        $lines = $lines[0..($lines.Length - 2)]
+    }
+    return $lines
 }
 
 function Get-FileKind {
@@ -790,6 +979,8 @@ function Get-FileKind {
             ($buf[0] -eq 0x4D -and $buf[1] -eq 0x4D -and $buf[2] -eq 0x00 -and $buf[3] -eq 0x2A)) { return 'image' }
         if ($n -ge 12 -and [Text.Encoding]::ASCII.GetString($buf, 0, 4) -eq 'RIFF' -and
             [Text.Encoding]::ASCII.GetString($buf, 8, 4) -eq 'WEBP') { return 'image' }
+        if (Test-TextFileHeader -Bytes $buf -Count $n) { return 'text' }
+        if (Test-Utf16WithoutBom -Bytes $buf -Count $n) { return 'text' }
         $check = [Math]::Min($n, 4096)
         for ($i = 0; $i -lt $check; $i++) { if ($buf[$i] -eq 0) { return 'binary' } }
     }
@@ -811,15 +1002,15 @@ $script:systemDpi = 96.0
 if ($Source -eq 'selection') {
     $c = (New-Object IO.StreamReader([Console]::OpenStandardInput(), [Text.Encoding]::UTF8)).ReadToEnd()
     if ([string]::IsNullOrWhiteSpace($c)) {
-        [Console]::Error.WriteLine('No selected text was received.')
+        [Console]::Error.WriteLine($script:S.NoSelectedText)
         exit 1
     }
     $script:lines = ($c -split "`r?`n")
-    $docName = 'Winc Selection'
+    $docName = $script:S.SelectionDocumentName
 } else {
     $f = [string]$env:PLUGIN_FILE
     if (-not $f -or -not (Test-Path -LiteralPath $f -PathType Leaf)) {
-        [Console]::Error.WriteLine('No printable file was received.')
+        [Console]::Error.WriteLine($script:S.NoPrintableFile)
         exit 1
     }
     $r = (Resolve-Path -LiteralPath $f).ProviderPath
@@ -841,9 +1032,9 @@ if ($Source -eq 'selection') {
         $script:srcWidths = $info.Widths
         $script:srcHeights = $info.Heights
     } elseif ($kind -eq 'binary') {
-        Show-FatalError "不支持打印该文件类型：仅支持文本文件、PDF 与常见图片（PNG/JPG/BMP/GIF/TIFF/ICO 等）。`n`n$r"
+        Show-FatalError ($script:S.UnsupportedFile -f $r)
     } else {
-        $script:lines = [IO.File]::ReadAllLines($r)
+        $script:lines = @(Read-TextFileLines -Path $r)
     }
 }
 
@@ -859,7 +1050,7 @@ $script:pageProvider = [Func[int, bool, System.Windows.Media.Imaging.BitmapSourc
 $server = New-Object System.Printing.LocalPrintServer
 $queues = @($server.GetPrintQueues())
 if ($queues.Count -eq 0) {
-    [Console]::Error.WriteLine('No printer was found.')
+    [Console]::Error.WriteLine($script:S.NoPrinterFound)
     exit 1
 }
 $defaultName = $null
@@ -925,7 +1116,8 @@ $muted = [System.Windows.Media.Color]::FromRgb(154, 160, 166)
 $accent = [System.Windows.Media.Color]::FromRgb(138, 180, 248)
 
 $window = New-Object System.Windows.Window
-$window.Title = '打印'
+$window.Title = $script:S.AppTitle
+$window.Language = [System.Windows.Markup.XmlLanguage]::GetLanguage($uiChoice)
 $window.WindowStartupLocation = [System.Windows.WindowStartupLocation]::CenterScreen
 $window.WindowState = [System.Windows.WindowState]::Maximized
 $window.Background = New-Object System.Windows.Media.SolidColorBrush($bg)
@@ -1091,7 +1283,7 @@ $c2.Width = [System.Windows.GridLength]::new(1.0, [System.Windows.GridUnitType]:
 [void]$btnRow.ColumnDefinitions.Add($c2)
 
 $btnCancel = New-Object System.Windows.Controls.Button
-$btnCancel.Content = '取消'
+$btnCancel.Content = $script:S.Cancel
 $btnCancel.Height = 36
 $btnCancel.Margin = [System.Windows.Thickness]::new(0, 0, 6, 0)
 $btnCancel.Background = New-TextBrush ([System.Windows.Media.Color]::FromRgb(60, 64, 67))
@@ -1102,7 +1294,7 @@ $btnCancel.add_Click({ $window.Close() })
 [void]$btnRow.Children.Add($btnCancel)
 
 $btnPrint = New-Object System.Windows.Controls.Button
-$btnPrint.Content = '打印'
+$btnPrint.Content = $script:S.AppTitle
 $btnPrint.Height = 36
 $btnPrint.Margin = [System.Windows.Thickness]::new(6, 0, 0, 0)
 $btnPrint.Background = $accentBrush
@@ -1122,32 +1314,32 @@ $scroll.Content = $stack
 [void]$leftDock.Children.Add($scroll)
 
 $titleBlock = New-Object System.Windows.Controls.TextBlock
-$titleBlock.Text = '打印'
+$titleBlock.Text = $script:S.AppTitle
 $titleBlock.Foreground = $fgBrush
 $titleBlock.FontSize = 22
 $titleBlock.FontWeight = [System.Windows.FontWeights]::SemiBold
 [void]$stack.Children.Add($titleBlock)
 
 $totalBlock = New-Object System.Windows.Controls.TextBlock
-$totalBlock.Text = '总数: 1 张纸'
+$totalBlock.Text = ($script:S.TotalPages -f 1)
 $totalBlock.Foreground = $mutedBrush
 $totalBlock.Margin = [System.Windows.Thickness]::new(0, 2, 0, 6)
 [void]$stack.Children.Add($totalBlock)
 
-[void]$stack.Children.Add((New-SectionTitle '打印机'))
+[void]$stack.Children.Add((New-SectionTitle $script:S.Printer))
 $printerCombo = New-FlatCombo
 foreach ($q in $queues) { [void]$printerCombo.Items.Add($q.Name) }
 [void]$stack.Children.Add($printerCombo)
 
-[void]$stack.Children.Add((New-SectionTitle '份数'))
+[void]$stack.Children.Add((New-SectionTitle $script:S.Copies))
 $copiesBox = New-FlatBox '1'
 $copiesBox.Width = 120
 $copiesBox.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Left
 [void]$stack.Children.Add($copiesBox)
 
-[void]$stack.Children.Add((New-SectionTitle '布局'))
-$radioPortrait = New-FlatRadio '纵向'
-$radioLandscape = New-FlatRadio '横向'
+[void]$stack.Children.Add((New-SectionTitle $script:S.Layout))
+$radioPortrait = New-FlatRadio $script:S.Portrait
+$radioLandscape = New-FlatRadio $script:S.Landscape
 $radioPortrait.IsChecked = $true
 $layoutRow = New-Object System.Windows.Controls.StackPanel
 $layoutRow.Orientation = [System.Windows.Controls.Orientation]::Horizontal
@@ -1155,11 +1347,11 @@ $layoutRow.Orientation = [System.Windows.Controls.Orientation]::Horizontal
 [void]$layoutRow.Children.Add($radioLandscape)
 [void]$stack.Children.Add($layoutRow)
 
-[void]$stack.Children.Add((New-SectionTitle '页面'))
-$radioAll = New-FlatRadio '全部'
-$radioOdd = New-FlatRadio '仅奇数页'
-$radioEven = New-FlatRadio '仅偶数页'
-$radioCustom = New-FlatRadio '自定义'
+[void]$stack.Children.Add((New-SectionTitle $script:S.Pages))
+$radioAll = New-FlatRadio $script:S.AllPages
+$radioOdd = New-FlatRadio $script:S.OddPages
+$radioEven = New-FlatRadio $script:S.EvenPages
+$radioCustom = New-FlatRadio $script:S.CustomPages
 $radioAll.IsChecked = $true
 [void]$stack.Children.Add($radioAll)
 [void]$stack.Children.Add($radioOdd)
@@ -1170,26 +1362,26 @@ $rangeBox.Width = 240
 $rangeBox.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Left
 $rangeBox.IsEnabled = $false
 [void]$stack.Children.Add($rangeBox)
-[void]$stack.Children.Add((New-Hint '例如 1-5、8、11-13'))
+[void]$stack.Children.Add((New-Hint $script:S.RangeHint))
 
-[void]$stack.Children.Add((New-SectionTitle '颜色'))
+[void]$stack.Children.Add((New-SectionTitle $script:S.Color))
 $colorCombo = New-FlatCombo
 $colorCombo.Width = 130
 $colorCombo.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Left
-[void]$colorCombo.Items.Add('颜色')
-[void]$colorCombo.Items.Add('黑白')
+[void]$colorCombo.Items.Add($script:S.ColorOption)
+[void]$colorCombo.Items.Add($script:S.MonochromeOption)
 $colorCombo.SelectedIndex = 0
 [void]$stack.Children.Add($colorCombo)
 
-[void]$stack.Children.Add((New-SectionTitle '双面打印'))
+[void]$stack.Children.Add((New-SectionTitle $script:S.Duplex))
 $duplexCombo = New-FlatCombo
 $duplexCombo.Width = 130
 $duplexCombo.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Left
-[void]$duplexCombo.Items.Add('单面打印')
+[void]$duplexCombo.Items.Add($script:S.OneSided)
 $duplexCombo.SelectedIndex = 0
 [void]$stack.Children.Add($duplexCombo)
 
-[void]$stack.Children.Add((New-SectionTitle '打印缩放'))
+[void]$stack.Children.Add((New-SectionTitle $script:S.Scale))
 $scaleRow = New-Object System.Windows.Controls.StackPanel
 $scaleRow.Orientation = [System.Windows.Controls.Orientation]::Horizontal
 $scaleBox = New-FlatBox '100'
@@ -1214,8 +1406,8 @@ function Get-CurrentOptions {
     elseif ($radioCustom.IsChecked) { $pageMode = 'custom' }
     $duplex = [System.Printing.Duplexing]::OneSided
     $key = [string]$duplexCombo.SelectedItem
-    if ($key -eq '长边翻转') { $duplex = [System.Printing.Duplexing]::TwoSidedLongEdge }
-    elseif ($key -eq '短边翻转') { $duplex = [System.Printing.Duplexing]::TwoSidedShortEdge }
+    if ($key -eq $script:S.LongEdge) { $duplex = [System.Printing.Duplexing]::TwoSidedLongEdge }
+    elseif ($key -eq $script:S.ShortEdge) { $duplex = [System.Printing.Duplexing]::TwoSidedShortEdge }
     return @{
         Queue = [string]$printerCombo.SelectedItem
         Copies = $copies
@@ -1234,7 +1426,7 @@ function Refresh-Document {
     $viewer.Document = $null
     $script:currentSource = $src
     $viewer.Document = $src.ToFixedDocument()
-    $totalBlock.Text = '总数: ' + [string]$src.PageCount + ' 张纸'
+    $totalBlock.Text = ($script:S.TotalPages -f $src.PageCount)
 }
 
 function Update-DuplexOptions {
@@ -1245,14 +1437,14 @@ function Update-DuplexOptions {
         try { $caps = $q.GetPrintCapabilities() } catch { $caps = $null }
     }
     $duplexCombo.Items.Clear()
-    [void]$duplexCombo.Items.Add('单面打印')
+    [void]$duplexCombo.Items.Add($script:S.OneSided)
     $supported = @()
     if ($caps -and $caps.DuplexingCapability) { $supported = @($caps.DuplexingCapability) }
     if ($supported -contains [System.Printing.Duplexing]::TwoSidedLongEdge) {
-        [void]$duplexCombo.Items.Add('长边翻转')
+        [void]$duplexCombo.Items.Add($script:S.LongEdge)
     }
     if ($supported -contains [System.Printing.Duplexing]::TwoSidedShortEdge) {
-        [void]$duplexCombo.Items.Add('短边翻转')
+        [void]$duplexCombo.Items.Add($script:S.ShortEdge)
     }
     $duplexCombo.IsEnabled = $true
     $duplexCombo.SelectedIndex = 0
@@ -1325,7 +1517,7 @@ $btnPrint.add_Click({
         $printDlg.PrintDocument($src, $docName)
         $window.Close()
     } catch {
-        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Print')
+        [System.Windows.MessageBox]::Show($_.Exception.Message, $script:S.AppTitle)
     }
 })
 

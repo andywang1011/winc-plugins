@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1
+
+- Added an Interface Language plugin setting (`language`: Follow System, Simplified Chinese, or English; default Follow System) and passed it to both commands as `-Language ${setting:language}`.
+- Localized the preview window title, labels, buttons, dialog and error messages, console errors, selection job name, and the WPF `DocumentViewer` built-in toolbar; Follow System resolves from the Windows display language.
+- Detected the encoding of text files before reading: BOM (UTF-8, UTF-16 LE/BE, UTF-32 LE/BE), then strict UTF-8, then GB18030 (covering GBK/GB2312), then the system ANSI code page; GBK files now print correctly instead of showing garbled text.
+- Treated files with a UTF-8/UTF-16/UTF-32 BOM or a BOM-less UTF-16 NUL pattern as text before the binary NUL check, so UTF-16 text files are no longer rejected as binary.
+- Updated the Chinese and English READMEs with the encoding detection rules, limitations, and test results.
+
 ## 1.0.0
 
 - Added two Windows commands, Print File and Print Selection, both opening the same WPF print preview window in preview mode.

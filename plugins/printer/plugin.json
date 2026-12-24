@@ -4,7 +4,7 @@
   "type": "declarative",
   "id": "andywang1011.print",
   "name": "%plugin.name%",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "winc": ">=0.3.978",
   "license": "MIT",
   "description": "%plugin.description%",
@@ -24,6 +24,25 @@
     }
   ],
   "contributes": {
+    "settings": [
+      {
+        "key": "language",
+        "title": "%setting.language.title%",
+        "description": "%setting.language.description%",
+        "type": "choice",
+        "default": "auto",
+        "options": [
+          "auto",
+          "zh-CN",
+          "en-US"
+        ],
+        "optionLabels": [
+          "%setting.language.auto%",
+          "%setting.language.zh-CN%",
+          "%setting.language.en-US%"
+        ]
+      }
+    ],
     "commands": [
       {
         "id": "print-file",
@@ -43,7 +62,9 @@
             "-Source",
             "file",
             "-Mode",
-            "preview"
+            "preview",
+            "-Language",
+            "${setting:language}"
           ]
         },
         "env": {
@@ -76,7 +97,9 @@
             "-Source",
             "selection",
             "-Mode",
-            "preview"
+            "preview",
+            "-Language",
+            "${setting:language}"
           ]
         },
         "in": "background",

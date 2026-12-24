@@ -15,6 +15,14 @@
 
 在 Winc 中打开「设置 → 插件 → 添加插件 → 从 git 地址安装」，填入仓库地址 `https://github.com/andywang1011/winc-plugins.git`，然后启用「系统打印」插件并批准 `powershell` 权限。
 
+## 界面语言
+
+插件清单提供一个 `language` 设置项「界面语言」，可选「跟随系统」「简体中文」「English」，默认「跟随系统」：
+
+- 「跟随系统」按 Windows 显示语言判断：显示语言为中文时使用简体中文，否则使用 English。
+- 打印预览窗口中的标题、设置项、按钮、错误消息，以及 WPF `DocumentViewer` 自带的工具栏文字，都跟随该设置切换语言。
+- Winc 声明式插件无法读取 Winc 自身的界面语言，因此「跟随系统」只跟随 Windows 显示语言；若 Winc 内单独切换了语言而 Windows 显示语言未变，请在插件设置中显式选择界面语言。
+
 ## 命令
 
 本插件只提供两条命令，二者都进入同一个预览窗口，并以 `-Mode preview` 运行：
@@ -26,8 +34,8 @@
 
 两条命令对应的清单参数如下：
 
-- 打印文件：`powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ${plugin:dir}/scripts/print.ps1 -Source file -Mode preview`，并声明 `env.windows.PLUGIN_FILE = ${file:path}`、`cwd = ${file:dir}`、`in = background`、`save = file`。
-- 打印选区：同一脚本，参数为 `-Source selection -Mode preview`，并声明 `in = background`、`stdin = selection`。
+- 打印文件：`powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ${plugin:dir}/scripts/print.ps1 -Source file -Mode preview -Language ${setting:language}`，并声明 `env.windows.PLUGIN_FILE = ${file:path}`、`cwd = ${file:dir}`、`in = background`、`save = file`。
+- 打印选区：同一脚本，参数为 `-Source selection -Mode preview -Language ${setting:language}`，并声明 `in = background`、`stdin = selection`。
 
 「打印文件」需要从文件、标签或编辑器上下文触发；文件夹右键菜单不提供当前文件，所以插件没有放到文件夹菜单里。当前文件路径通过环境变量传入，选区文本由标准输入传入，写法与 Winc 官方插件一致。
 
@@ -39,9 +47,17 @@
 
 1. 扩展名为 `.pdf` → 按 PDF 处理。
 2. 扩展名为 `.png/.jpg/.jpeg/.jfif/.jpe/.bmp/.gif/.tif/.tiff/.ico/.webp/.heic/.heif/.avif/.wdp/.jxr` → 按图片处理。
-3. 其他扩展名读取文件头：前 1 KB 内包含 `%PDF-` → PDF；匹配常见 PNG/JPEG/GIF/BMP/TIFF/WEBP 文件签名 → 图片；前 4 KB 内出现 NUL 字节 → 判为不支持的二进制文件并提示；否则按纯文本读取。
+3. 其他扩展名读取文件头：前 1 KB 内包含 `%PDF-` → PDF；匹配常见 PNG/JPEG/GIF/BMP/TIFF/WEBP 文件签名 → 图片；带 UTF-8/UTF-16/UTF-32 BOM 或呈无 BOM UTF-16 字节分布 → 按文本处理；前 4 KB 内出现 NUL 字节 → 判为不支持的二进制文件并提示；否则按纯文本读取。
 
 不支持的文件类型（如压缩包、可执行文件等二进制）会弹出消息提示并退出，不再按文本读成乱码。Markdown 等文本文件仍按源码文本打印。
+
+文本文件会先判断编码再读取：
+
+- 有 BOM 时按 BOM 解码（UTF-8、UTF-16 LE/BE、UTF-32 LE/BE）。
+- 无 BOM 时先按严格 UTF-8 解码；失败后尝试 GB18030（兼容 GBK、GB2312）；仍失败则回退到系统 ANSI 代码页。
+- 无 BOM 的 UTF-16 文件按奇偶字节位置中 NUL 字节的分布判断字节序；含大量 ASCII 字符和中文混排的 UTF-16 文本可被识别，纯中文且无 BOM 的 UTF-16 文件可能无法识别。
+
+因此 GBK/GB2312 中文文本无需转码即可正常打印；Shift-JIS、Big5 或西欧单字节等不在回退范围内的传统编码，建议先另存为 UTF-8。选区文本仍由 Winc 通过标准输入以 UTF-8 传入。
 
 ## 预览窗口与打印行为
 
@@ -60,13 +76,13 @@
 
 修改任意设置都会重新生成预览；文本输入类设置（份数、自定义页码、打印缩放）带 350 ms 防抖。预览使用 `DocumentViewer` 自带工具栏显示页码、翻页与缩放。下拉框使用自定义深色模板，点击下拉框任意位置都能展开选项，下箭头靠右显示。
 
-点击「打印」后，插件按当前设置创建分页源，设置所选打印队列的 `PrintQueue`、`Copies`、`PageOrientation` 与 `Duplexing`，调用 WPF `PrintDialog.PrintDocument` 直接提交作业，不弹出系统打印对话框，提交后关闭窗口；出现异常时用消息框显示错误信息。打印作业名在打印文件时为文件名，在打印选区时为 `Winc Selection`。点击「取消」或关闭窗口不会提交任何任务。
+点击「打印」后，插件按当前设置创建分页源，设置所选打印队列的 `PrintQueue`、`Copies`、`PageOrientation` 与 `Duplexing`，调用 WPF `PrintDialog.PrintDocument` 直接提交作业，不弹出系统打印对话框，提交后关闭窗口；出现异常时用消息框显示错误信息。打印作业名在打印文件时为文件名，在打印选区时为 `Winc 选区`（英文界面为 `Winc Selection`）。点击「取消」或关闭窗口不会提交任何任务。
 
 ## 分页与绘制实现
 
 ### 源读取
 
-- 文件路径来自 `PLUGIN_FILE`，用 `Resolve-Path` 取得绝对路径；选区用 `[Console]::OpenStandardInput()` 按 UTF-8 读取。没有选中文本时输出 `No selected text was received.` 并退出 1；文件不存在时输出 `No printable file was received.`；没有可用打印机时输出 `No printer was found.`，均退出 1；其他加载/解码错误用消息框提示。
+- 文件路径来自 `PLUGIN_FILE`，用 `Resolve-Path` 取得绝对路径；选区用 `[Console]::OpenStandardInput()` 按 UTF-8 读取。没有选中文本、未收到文件或没有可用打印机时，脚本按界面语言向标准错误输出提示（中文模式为「未收到选中的文本。」「未收到可打印的文件。」「未找到打印机。」，英文模式为 `No selected text was received.`、`No printable file was received.`、`No printer was found.`）并退出 1；其他加载/解码错误用消息框提示。
 - 页面尺寸取自所选打印队列 `DefaultPrintTicket.PageMediaSize`；取不到时回退为 A4（793.7 × 1122.5），再按纵向/横向交换宽高。
 
 ### 文本（`TextPrintSource`）
@@ -100,6 +116,7 @@
 
 - `scripts/print.ps1` 通过 PowerShell 语法解析（0 错误），并保留 UTF-8 BOM，便于 Windows PowerShell 5.1 正确读取中文界面标签。
 - `winc plugin check plugins/printer` 退出码为 0。
+- 界面语言：分别以 `-Language en-US`、`-Language zh-CN`、`-Language auto` 启动真实窗口，用 UI Automation 读取窗口标题与控件名称：`en-US` 下标题为 `Print`，可见标签为 `Cancel`、`Print`、`Total: 1 page(s)`、`Printer`、`Copies`、`Layout`、`Portrait`、`Landscape`、`Pages`、`All`、`Odd pages only`、`Even pages only`、`Custom`、`Color`、`Two-sided printing`、`Print scale`，`DocumentViewer` 内置工具栏为 `Copy`、`Increase Zoom`、`Decrease Zoom`、`Zoom`、`Page Width`、`Fit Pages` 等；`zh-CN` 下为 `打印`、`总数: 1 张纸`、`打印机`、`份数`、`布局`、`页面`、`双面打印`、`打印缩放` 与中文内置工具栏；`auto` 在本机中文 Windows 显示语言下解析为 `zh-CN`。三种方式窗口均正常打开、自动关闭后退出码为 0，标准错误为空。
 - 组件级测试（复用脚本真实函数与内联 C# 类）：
   - 文件识别：`.pdf`→pdf、`.png/.jpg`→image、`.ps1`→text、含 NUL 的二进制→binary。
   - PDF 4 页混合纸张（A4 纵/横、A5、A3）：页数、逐页尺寸与页面映射正确；横向页在纵向纸上自动旋转 90° 渲染；自定义范围 `2` 输出 1 页、仅奇数页输出 2 页、自定义 `99` 输出 1 页空白页；彩色 PDF 黑白模式彩色像素为 0；加密 PDF 正确密码可打开、错误密码命中 `0x8007052B`、截断 PDF 命中损坏判断。
@@ -107,6 +124,7 @@
   - 200 DPI 打印渲染输出 A4 为 1653×2339 像素，预渲染位图能通过 `BitmapPrintSource` 正常分页绘制。
   - 图片：带 150 DPI 的 PNG 换算为 76.8×51.2 DIP；多页 TIFF 3 帧尺寸分别为 240×160、240×160、76.8×51.2；GIF 2 帧；EXIF 方向 1–8 的四象限颜色验证全部通过；透明区域合成后接近白色；灰度模式彩色像素为 0；图片 100% 与 200% 缩放绘制尺寸约为 200×100 与 400×200。
   - 文本文件回归：仍使用 `TextPrintSource`，分页与绘制正常。
+  - 文本编码识别：对 GBK、UTF-8（有/无 BOM）、UTF-16 LE/BE（有/无 BOM）、UTF-32 LE（带 BOM）、纯 ASCII、空文件和二进制样本测试 `Get-FileKind` 与 `Read-TextFileLines`，各编码解码结果与原文一致，只有二进制判为二进制；GBK 文件通过真实窗口冒烟测试，正常打开并生成 1 页预览。
 - 完整脚本窗口冒烟测试：分别用 PDF、多页 TIFF、文本文件启动 `print.ps1` 真实窗口，均成功创建 `FixedDocument` 预览、显示正确总页数并渲染首页；随后自动关闭窗口，退出码 0。
 - 在 Winc 中使用 PDF24 虚拟打印机实测「打印文件」与「打印选区」，两条命令均成功运行并完成打印。
 
@@ -114,6 +132,7 @@
 
 - 只支持 Windows 10/11；PDF 渲染依赖 `Windows.Data.Pdf`。
 - 文本仍按纯文本按行绘制，不保留富文本排版、Markdown 渲染结果、表格和页眉页脚；Markdown 文件按源码文本打印。
+- 文本编码回退顺序为 BOM → 严格 UTF-8 → GB18030 → 系统 ANSI 代码页；Shift-JIS、Big5 等编码不在回退范围内，可能显示为替代字符；无 BOM 且几乎不含 ASCII 的 UTF-16 文本也无法可靠识别。
 - PDF 按位图打印，不保留矢量与可选中文本，清晰度受 200 DPI 固定值限制；复杂或畸形 PDF 可能渲染失败并在该页显示错误信息。
 - WebP、HEIC/HEIF、AVIF 等格式取决于系统已安装的 WIC 扩展；未安装时会提示无法解码。
 - 图片与 PDF 在 100% 缩放时只缩小不放大；超过 100% 的缩放以页面中心放大并裁切超出部分；PDF/图片打印区域不额外加页边距（与文本的 96 页边距不同）。
@@ -121,6 +140,7 @@
 - 份数、双面等设置的最终效果取决于打印机驱动与设备能力；双面翻转选项仅在驱动声明支持时显示。
 - 未保存的文档由 `save: file` 先保存；未命名文档无法通过文件路径打印。
 - 打印文件与打印选区都只列出本机打印队列，不提供系统打印对话框。
+- 界面语言只提供简体中文与 English；「跟随系统」只判断 Windows 显示语言，不读取 Winc 自身的语言配置。
 
 ## 参考
 
